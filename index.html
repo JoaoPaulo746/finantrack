@@ -1,0 +1,1793 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FinanTrack - Gestão Financeira Pessoal Inteligente</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="text-slate-800">
+
+  <div id="root"></div>
+
+  <!-- CDN Imports -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Complete Standalone React App -->
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    // Custom Lucide Icon Wrapper Component
+    const Icon = ({ name, className = "w-5 h-5", size = 20 }) => {
+      const [svg, setSvg] = useState('');
+      
+      const camelize = (str) => {
+        return str.replace(/-./g, x => x[1].toUpperCase());
+      };
+
+      useEffect(() => {
+        if (window.lucide) {
+          const camelName = camelize(name);
+          const iconObj = window.lucide.icons[camelName] || window.lucide.icons[name];
+          if (iconObj) {
+            const svgText = iconObj.toSvg({
+              class: className,
+              width: size,
+              height: size,
+              'stroke-width': 2
+            });
+            setSvg(svgText);
+          }
+        }
+      }, [name, className, size]);
+
+      if (!svg) {
+        return <span className={`${className} inline-block bg-slate-200 animate-pulse rounded`} style={{ width: size, height: size }}></span>;
+      }
+
+      return <span className="inline-flex items-center justify-center" dangerouslySetInnerHTML={{ __html: svg }} />;
+    };
+
+    // Preseed Database / LocalStorage Structure
+    const SEED_ACCOUNTS = [
+      { id: 'acc-1', name: 'Itaú Corrente', type: 'checking', balance: 3450.00, color: '#f58220' },
+      { id: 'acc-2', name: 'Caixa Poupança', type: 'savings', balance: 4200.00, color: '#005ca9' },
+      { id: 'acc-3', name: 'Nubank Crédito', type: 'credit_card', balance: 3750.00, color: '#8a05be', creditLimit: 5000.00, creditUsed: 1250.00, closingDay: 3, dueDay: 10 },
+      { id: 'acc-4', name: 'XP Investimentos', type: 'investment', balance: 17800.00, color: '#ffe100' },
+      { id: 'acc-5', name: 'Carteira Física', type: 'cash', balance: 250.00, color: '#10b981' }
+    ];
+
+    const SEED_TRANSACTIONS = [
+      { id: 'tx-1', value: 6000.00, date: '2026-06-01', category: 'Salário', type: 'income', account: 'acc-1', paymentMethod: 'Pix', description: 'Salário Mensal', status: 'paga', paymentOption: 'Itaú Corrente' },
+      { id: 'tx-2', value: 1500.00, date: '2026-06-02', category: 'Freelance', type: 'income', account: 'acc-1', paymentMethod: 'Pix', description: 'Projeto Design UX', status: 'paga', paymentOption: 'Nubank' },
+      { id: 'tx-3', value: -450.00, date: '2026-06-01', category: 'Alimentação', type: 'expense', account: 'acc-1', paymentMethod: 'Débito', description: 'Supermercado', status: 'paga', paymentOption: 'Itaú Corrente' },
+      { id: 'tx-4', value: -125.00, date: '2026-06-03', category: 'Transporte', type: 'expense', account: 'acc-3', paymentMethod: 'Crédito', description: 'Abastecimento Carro', status: 'paga', paymentOption: 'Nubank' },
+      { id: 'tx-5', value: -1800.00, date: '2026-06-10', category: 'Moradia', type: 'expense', account: 'acc-1', paymentMethod: 'Pix', description: 'Aluguel Ap', status: 'paga', paymentOption: 'Itaú Corrente' },
+      { id: 'tx-6', value: -120.00, date: '2026-06-18', category: 'Assinaturas', type: 'expense', account: 'acc-1', paymentMethod: 'Débito', description: 'Mensalidade Academia', status: 'aberta' },
+      { id: 'tx-7', value: -269.90, date: '2026-06-20', category: 'Outros', type: 'expense', account: 'acc-1', paymentMethod: 'Boleto', description: 'Conta de Energia', status: 'aberta' },
+      { id: 'tx-8', value: 350.00, date: '2026-06-22', category: 'Vendas', type: 'income', account: 'acc-1', paymentMethod: 'Pix', description: 'Venda de Livros Usados', status: 'em_aguardo' }
+    ];
+
+    const SEED_BUDGETS = [
+      { category: 'Alimentação', limit: 1200.00, spent: 450.00 },
+      { category: 'Transporte', limit: 500.00, spent: 125.00 },
+      { category: 'Moradia', limit: 2500.00, spent: 1800.00 },
+      { category: 'Lazer', limit: 800.00, spent: 0.00 },
+      { category: 'Assinaturas', limit: 200.00, spent: 0.00 },
+      { category: 'Outros', limit: 500.00, spent: 0.00 }
+    ];
+
+    const SEED_GOALS = [
+      { id: 'goal-1', title: 'Reserva de Emergência', targetValue: 15000.00, currentValue: 12000.00, deadline: '2026-12-31', category: 'emergency_fund' },
+      { id: 'goal-2', title: 'Viagem para Gramado', targetValue: 6000.00, currentValue: 3500.00, deadline: '2026-10-15', category: 'trip' }
+    ];
+
+    const SEED_INVESTMENTS = [
+      { id: 'inv-1', name: 'Tesouro Selic 2029', category: 'Fixed Income', investedValue: 10000.00, currentValue: 10800.00, profitability: 8.0, color: '#10b981' },
+      { id: 'inv-2', name: 'HGLG11 Fundo Logística', category: 'FIIs', investedValue: 3000.00, currentValue: 3300.00, profitability: 10.0, color: '#f59e0b' },
+      { id: 'inv-3', name: 'Bitcoin (BTC)', category: 'Crypto', investedValue: 1000.00, currentValue: 1250.00, profitability: 25.0, color: '#f97316' }
+    ];
+
+    const EDUCATION_ARTICLES = [
+      { id: 'art-1', title: 'Reserva de Emergência: Guia Definitivo', excerpt: 'Saiba por que é necessária e onde guardar seus recursos com liquidez imediata.', readTime: '5 min', content: 'A reserva de emergência é o pilar mais importante das finanças. CLT: guarde 3 a 6 meses de gastos fixos. Autônomo: de 6 a 12 meses. Priorize liquidez imediata no Tesouro Selic ou CDB líquido.' },
+      { id: 'art-2', title: 'Regra de Orçamento 50/30/20', excerpt: 'Divida seus recursos com inteligência para viver bem hoje e prosperar amanhã.', readTime: '4 min', content: 'Destine 50% de seus rendimentos fixos para despesas básicas indispensáveis. Reserve 30% para lazer, restaurantes e estilo de vida. Poupe 20% restantes para sua previdência ou investimentos.' }
+    ];
+
+    // Main App Component
+    function App() {
+      // Load or Initialize state from LocalStorage
+      const [accounts, setAccounts] = useState(() => {
+        const saved = localStorage.getItem('FINAN_ACCOUNTS');
+        return saved ? JSON.parse(saved) : SEED_ACCOUNTS;
+      });
+
+      const [transactions, setTransactions] = useState(() => {
+        const saved = localStorage.getItem('FINAN_TRANSACTIONS');
+        return saved ? JSON.parse(saved) : SEED_TRANSACTIONS;
+      });
+
+      const [budgets, setBudgets] = useState(() => {
+        const saved = localStorage.getItem('FINAN_BUDGETS');
+        return saved ? JSON.parse(saved) : SEED_BUDGETS;
+      });
+
+      const [goals, setGoals] = useState(() => {
+        const saved = localStorage.getItem('FINAN_GOALS');
+        return saved ? JSON.parse(saved) : SEED_GOALS;
+      });
+
+      const [investments, setInvestments] = useState(() => {
+        const saved = localStorage.getItem('FINAN_INVESTMENTS');
+        return saved ? JSON.parse(saved) : SEED_INVESTMENTS;
+      });
+
+      const [activeTab, setActiveTab] = useState('dashboard');
+      const [notifications, setNotifications] = useState([
+        { id: 1, title: 'Orçamento Alimentação', message: 'Você consumiu 37% do limite planejado.', type: 'warning' }
+      ]);
+      const [showNotifications, setShowNotifications] = useState(false);
+      const [themeColor, setThemeColor] = useState(() => localStorage.getItem('FINAN_THEME') || 'slate');
+
+      // Save states
+      useEffect(() => {
+        localStorage.setItem('FINAN_ACCOUNTS', JSON.stringify(accounts));
+      }, [accounts]);
+
+      useEffect(() => {
+        localStorage.setItem('FINAN_TRANSACTIONS', JSON.stringify(transactions));
+      }, [transactions]);
+
+      useEffect(() => {
+        localStorage.setItem('FINAN_BUDGETS', JSON.stringify(budgets));
+      }, [budgets]);
+
+      useEffect(() => {
+        localStorage.setItem('FINAN_GOALS', JSON.stringify(goals));
+      }, [goals]);
+
+      useEffect(() => {
+        localStorage.setItem('FINAN_INVESTMENTS', JSON.stringify(investments));
+      }, [investments]);
+
+      useEffect(() => {
+        localStorage.setItem('FINAN_THEME', themeColor);
+      }, [themeColor]);
+
+      // Calculate totals
+      const checkingBalance = useMemo(() => {
+        return accounts.filter(acc => acc.type === 'checking' || acc.type === 'cash' || acc.type === 'savings')
+                       .reduce((sum, acc) => sum + acc.balance, 0);
+      }, [accounts]);
+
+      const investmentBalance = useMemo(() => {
+        return accounts.filter(acc => acc.type === 'investment').reduce((sum, acc) => sum + acc.balance, 0);
+      }, [accounts]);
+
+      const creditCardDebt = useMemo(() => {
+        return accounts.filter(acc => acc.type === 'credit_card').reduce((sum, acc) => sum + (acc.creditUsed || 0), 0);
+      }, [accounts]);
+
+      const netWorth = checkingBalance + investmentBalance - creditCardDebt;
+
+      const monthlyIncomes = useMemo(() => {
+        return transactions
+          .filter(t => t.type === 'income' && (t.status === 'paga' || !t.status))
+          .reduce((sum, t) => sum + t.value, 0);
+      }, [transactions]);
+
+      const monthlyExpenses = useMemo(() => {
+        return transactions
+          .filter(t => t.type === 'expense' && (t.status === 'paga' || !t.status))
+          .reduce((sum, t) => sum + Math.abs(t.value), 0);
+      }, [transactions]);
+
+      const savingsRate = monthlyIncomes > 0 ? Math.round(((monthlyIncomes - monthlyExpenses) / monthlyIncomes) * 100) : 0;
+
+      // Global Notification Helper
+      const triggerNotification = (title, message, type = 'info') => {
+        const newNotif = { id: Date.now(), title, message, type };
+        setNotifications(prev => [newNotif, ...prev]);
+        setTimeout(() => {
+          setNotifications(prev => prev.filter(n => n.id !== newNotif.id));
+        }, 6000);
+      };
+
+      // Add New Transaction Core Event
+      const handleAddTransaction = (value, type, category, accountId, description, paymentMethod, status = 'paga', paymentOption = 'Pix') => {
+        const numericVal = type === 'expense' ? -Math.abs(value) : Math.abs(value);
+        const newTx = {
+          id: `tx-${Date.now()}`,
+          value: numericVal,
+          date: new Date().toISOString().split('T')[0],
+          category,
+          type,
+          account: accountId,
+          paymentMethod,
+          description: description || (type === 'income' ? 'Nova Receita' : 'Nova Despesa'),
+          status,
+          paymentOption: status === 'paga' ? paymentOption : undefined
+        };
+
+        setTransactions(prev => [newTx, ...prev]);
+
+        // Adjust Account State if Paga
+        if (status === 'paga') {
+          setAccounts(prev => prev.map(acc => {
+            if (acc.id === accountId) {
+              if (acc.type === 'credit_card') {
+                const addedUsed = type === 'expense' ? value : -value;
+                return { ...acc, creditUsed: Math.max(0, (acc.creditUsed || 0) + addedUsed) };
+              } else {
+                return { ...acc, balance: acc.balance + numericVal };
+              }
+            }
+            return acc;
+          }));
+
+          // Budget Adjustment
+          if (type === 'expense') {
+            setBudgets(prev => prev.map(b => {
+              if (b.category === category) {
+                return { ...b, spent: b.spent + value };
+              }
+              return b;
+            }));
+          }
+        }
+
+        triggerNotification(
+          type === 'income' ? 'Depósito Efetuado! 💰' : 'Despesa Gravada! 💸',
+          `"${newTx.description}" de R$ ${value.toFixed(2)} registrado com status: ${status}.`,
+          status === 'paga' ? 'success' : 'info'
+        );
+      };
+
+      // Mark an open balance as complete/paid
+      const handleMarkAsPaid = (id, selectedOption = 'Pix') => {
+        setTransactions(prev => prev.map(t => {
+          if (t.id === id) {
+            if (t.status === 'paga') return t;
+            
+            const valueAbs = Math.abs(t.value);
+            const numericVal = t.type === 'expense' ? -valueAbs : valueAbs;
+
+            // Adjust accounts
+            setAccounts(prevAccs => prevAccs.map(acc => {
+              if (acc.id === t.account) {
+                if (acc.type === 'credit_card') {
+                  const adUsed = t.type === 'expense' ? valueAbs : -valueAbs;
+                  return { ...acc, creditUsed: Math.max(0, (acc.creditUsed || 0) + adUsed) };
+                } else {
+                  return { ...acc, balance: acc.balance + numericVal };
+                }
+              }
+              return acc;
+            }));
+
+            // Adjust budgets if expense
+            if (t.type === 'expense') {
+              setBudgets(prevB => prevB.map(b => {
+                if (b.category === t.category) {
+                  return { ...b, spent: b.spent + valueAbs };
+                }
+                return b;
+              }));
+            }
+
+            triggerNotification(
+              t.type === 'expense' ? 'Despesa Paga! ✅' : 'Receita Confirmada! 💰',
+              `Lançamento "${t.description}" compensado com sucesso.`,
+              'success'
+            );
+
+            return { ...t, status: 'paga', paymentOption: selectedOption };
+          }
+          return t;
+        }));
+      };
+
+      const handleDeleteTransaction = (id) => {
+        const target = transactions.find(t => t.id === id);
+        if (!target) return;
+
+        // If paid, roll back balances
+        if (target.status === 'paga') {
+          const valueAbs = Math.abs(target.value);
+          const refundVal = target.type === 'expense' ? valueAbs : -valueAbs;
+
+          setAccounts(prev => prev.map(acc => {
+            if (acc.id === target.account) {
+              if (acc.type === 'credit_card') {
+                const subUsed = target.type === 'expense' ? -valueAbs : valueAbs;
+                return { ...acc, creditUsed: Math.max(0, (acc.creditUsed || 0) + subUsed) };
+              } else {
+                return { ...acc, balance: acc.balance + refundVal };
+              }
+            }
+            return acc;
+          }));
+
+          if (target.type === 'expense') {
+            setBudgets(prev => prev.map(b => {
+              if (b.category === target.category) {
+                return { ...b, spent: Math.max(0, b.spent - valueAbs) };
+              }
+              return b;
+            }));
+          }
+        }
+
+        setTransactions(prev => prev.filter(t => t.id !== id));
+        triggerNotification('Lançamento Excluído', `A transação "${target.description}" foi removida.`);
+      };
+
+      // Reset application
+      const handleResetData = () => {
+        if (confirm('Tem certeza de que deseja resetar todos os dados? Esta ação é irreversível.')) {
+          localStorage.clear();
+          setAccounts(SEED_ACCOUNTS);
+          setTransactions(SEED_TRANSACTIONS);
+          setBudgets(SEED_BUDGETS);
+          setGoals(SEED_GOALS);
+          setInvestments(SEED_INVESTMENTS);
+          triggerNotification('Banco de Dados Resetado', 'Todas as configurações de fábrica foram restauradas.', 'warning');
+        }
+      };
+
+      // Color themes config
+      const themeAccentClass = {
+        slate: 'bg-slate-900 border-slate-700 hover:bg-slate-800 text-white',
+        emerald: 'bg-emerald-700 border-emerald-600 hover:bg-emerald-800 text-white',
+        ocean: 'bg-sky-700 border-sky-600 hover:bg-sky-800 text-white',
+        ruby: 'bg-rose-700 border-rose-600 hover:bg-rose-800 text-white'
+      }[themeColor];
+
+      const themeTextClass = {
+        slate: 'text-slate-900',
+        emerald: 'text-emerald-700',
+        ocean: 'text-sky-600',
+        ruby: 'text-rose-600'
+      }[themeColor];
+
+      return (
+        <div className="min-h-screen flex flex-col bg-slate-50/50">
+          
+          {/* Main Top Header Navigation */}
+          <header className={`bg-white border-b border-slate-200 sticky top-0 z-40 px-4 md:px-8 py-3.5 flex flex-wrap items-center justify-between`}>
+            <div className="flex items-center gap-2">
+              <div className="w-9 h-9 gradient-accent rounded-xl flex items-center justify-center text-white font-extrabold text-sm shadow-sm">FT</div>
+              <div>
+                <h1 className="text-sm font-black tracking-tight flex items-center gap-1.5">
+                  FinanTrack
+                  <span className="bg-blue-100 text-blue-700 rounded-full px-2 py-0.2 text-[9px] font-bold">Standalone</span>
+                </h1>
+                <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Gestão Inteligente</p>
+              </div>
+            </div>
+
+            {/* Quick Metrics display */}
+            <div className="hidden lg:flex items-center gap-6">
+              <div className="border-r border-slate-200 pr-5">
+                <span className="block text-[10px] text-slate-400 font-bold uppercase">Patrimônio Consolidado</span>
+                <span className="text-base font-bold text-slate-800 font-mono">R$ {netWorth.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
+              </div>
+              <div className="border-r border-slate-200 pr-5">
+                <span className="block text-[10px] text-emerald-500 font-bold uppercase">Receitas (Mensal)</span>
+                <span className="text-sm font-bold text-emerald-600 font-mono">+ R$ {monthlyIncomes.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
+              </div>
+              <div>
+                <span className="block text-[10px] text-slate-500 font-bold uppercase">Despesas Compensadas</span>
+                <span className="text-sm font-bold text-slate-800 font-mono">- R$ {monthlyExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              {/* Notification Center */}
+              <div className="relative">
+                <button 
+                  onClick={() => setShowNotifications(!showNotifications)} 
+                  className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl transition relative cursor-pointer"
+                >
+                  <Icon name="bell" size={17} className="text-slate-600" />
+                  {notifications.length > 0 && (
+                    <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center animate-bounce">
+                      {notifications.length}
+                    </span>
+                  )}
+                </button>
+
+                {showNotifications && (
+                  <div className="absolute right-0 mt-2.5 w-72 bg-white border border-slate-200 rounded-2xl p-4 shadow-xl z-50 animate-fade-in space-y-2">
+                    <h4 className="font-bold text-xs text-slate-700 uppercase tracking-wide border-b pb-1.5">Alertas e Avisos</h4>
+                    {notifications.length === 0 ? (
+                      <p className="text-xs text-slate-400 text-center py-2">Nenhuma notificação recente.</p>
+                    ) : (
+                      notifications.map(n => (
+                        <div key={n.id} className="p-2 bg-slate-50 rounded-xl border border-slate-100 text-xs">
+                          <span className="block font-bold text-slate-700">{n.title}</span>
+                          <p className="text-slate-500 text-[11px] mt-0.5">{n.message}</p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Quick AI Consultant Link button */}
+              <button 
+                onClick={() => setActiveTab('ai')}
+                className="bg-blue-600 hover:bg-blue-700 text-white py-1.5 px-3 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <Icon name="sparkles" size={13} className="text-blue-200" />
+                <span>Coach Financeiro</span>
+              </button>
+            </div>
+          </header>
+
+          {/* Tab Navigation Menu */}
+          <nav className="bg-slate-100 border-b border-slate-200/60 p-1 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap scrollbar-thin px-4 md:px-8">
+            {[
+              { id: 'dashboard', name: 'Dashboard', icon: 'pie-chart' },
+              { id: 'transactions', name: 'Lançamentos', icon: 'search' },
+              { id: 'accounts', name: 'Bancos e Contas', icon: 'credit-card' },
+              { id: 'budgets', name: 'Limites de Gasto', icon: 'filter' },
+              { id: 'goals', name: 'Metas', icon: 'piggy-bank' },
+              { id: 'ai', name: 'Consultor IA', icon: 'sparkles' },
+              { id: 'education', name: 'Dicas Práticas', icon: 'help-circle' },
+              { id: 'settings', name: 'Configurações', icon: 'settings' }
+            ].map(tab => (
+              <button 
+                key={tab.id}
+                onClick={() => { setActiveTab(tab.id); setShowNotifications(false); }}
+                className={`py-1.5 px-3.5 rounded-xl text-xs font-semibold cursor-pointer transition flex items-center gap-1.5 ${
+                  activeTab === tab.id 
+                    ? 'bg-white text-slate-900 shadow-xs' 
+                    : 'text-slate-500 hover:bg-slate-200/55 hover:text-slate-800'
+                }`}
+              >
+                <Icon name={tab.icon} size={14} className={activeTab === tab.id ? themeTextClass : 'text-slate-400'} />
+                <span>{tab.name}</span>
+              </button>
+            ))}
+          </nav>
+
+          {/* Main Application Container */}
+          <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-8 animate-fade-in">
+            {activeTab === 'dashboard' && (
+              <DashboardTab
+                accounts={accounts}
+                transactions={transactions}
+                budgets={budgets}
+                monthlyIncomes={monthlyIncomes}
+                monthlyExpenses={monthlyExpenses}
+                savingsRate={savingsRate}
+                onAddTransaction={handleAddTransaction}
+                onNavigate={setActiveTab}
+              />
+            )}
+
+            {activeTab === 'transactions' && (
+              <TransactionsTab
+                accounts={accounts}
+                transactions={transactions}
+                budgets={budgets}
+                onAddTransaction={handleAddTransaction}
+                onDeleteTransaction={handleDeleteTransaction}
+                onMarkAsPaid={handleMarkAsPaid}
+              />
+            )}
+
+            {activeTab === 'accounts' && (
+              <AccountsTab
+                accounts={accounts}
+                setAccounts={setAccounts}
+                triggerNotification={triggerNotification}
+              />
+            )}
+
+            {activeTab === 'budgets' && (
+              <BudgetsTab
+                budgets={budgets}
+                setBudgets={setBudgets}
+                triggerNotification={triggerNotification}
+              />
+            )}
+
+            {activeTab === 'goals' && (
+              <GoalsTab
+                goals={goals}
+                setGoals={setGoals}
+                accounts={accounts}
+                setAccounts={setAccounts}
+                triggerNotification={triggerNotification}
+              />
+            )}
+
+            {activeTab === 'ai' && (
+              <AiAssistantTab
+                accounts={accounts}
+                transactions={transactions}
+                budgets={budgets}
+                goals={goals}
+              />
+            )}
+
+            {activeTab === 'education' && (
+              <EducationTab />
+            )}
+
+            {activeTab === 'settings' && (
+              <SettingsTab
+                themeColor={themeColor}
+                setThemeColor={setThemeColor}
+                onReset={handleResetData}
+                accounts={accounts}
+                transactions={transactions}
+              />
+            )}
+          </main>
+
+          <footer className="bg-white border-t border-slate-200 py-4 text-center text-[11px] text-slate-400 font-semibold uppercase tracking-wider">
+            FinanTrack Intelligent Systems &copy; 2026 - Autônomo e Confiável
+          </footer>
+
+        </div>
+      );
+    }
+
+    // SUBCOMPONENTS DECLARATIONS
+
+    // 1. Dashboard Tab View
+    function DashboardTab({ accounts, transactions, budgets, monthlyIncomes, monthlyExpenses, savingsRate, onAddTransaction, onNavigate }) {
+      const [quickValue, setQuickValue] = useState('');
+      const [quickDesc, setQuickDesc] = useState('');
+      const [quickCat, setQuickCat] = useState('Alimentação');
+      const [quickAcc, setQuickAcc] = useState(accounts[0]?.id || '');
+      const [quickType, setQuickType] = useState('expense');
+      const [quickStatus, setQuickStatus] = useState('paga');
+
+      const handleQuickSubmit = (e) => {
+        e.preventDefault();
+        const valueNum = parseFloat(quickValue);
+        if (isNaN(valueNum) || valueNum <= 0) return;
+
+        onAddTransaction(
+          valueNum,
+          quickType,
+          quickCat,
+          quickAcc,
+          quickDesc || (quickType === 'income' ? 'Depósito Rápido' : 'Gasto Rápido'),
+          'Pix',
+          quickStatus,
+          quickStatus === 'paga' ? 'Pix' : undefined
+        );
+
+        setQuickValue('');
+        setQuickDesc('');
+        setQuickStatus('paga');
+      };
+
+      // Unpaid pending summaries
+      const unpaidExpensesSum = useMemo(() => {
+        return transactions.filter(t => t.type === 'expense' && t.status === 'aberta')
+                         .reduce((sum, t) => sum + Math.abs(t.value), 0);
+      }, [transactions]);
+
+      const unpaidIncomesSum = useMemo(() => {
+        return transactions.filter(t => t.type === 'income' && t.status === 'aberta')
+                         .reduce((sum, t) => sum + t.value, 0);
+      }, [transactions]);
+
+      const pendingsCount = useMemo(() => {
+        return transactions.filter(t => t.status === 'aberta' || t.status === 'em_aguardo').length;
+      }, [transactions]);
+
+      return (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+          {/* Col 1 & 2: Charts and budget summaries */}
+          <div className="lg:col-span-2 space-y-6">
+
+            {/* MoM Performance Chart Card */}
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 md:p-6 shadow-xs">
+              <div className="flex justify-between items-center mb-6">
+                <div>
+                  <h3 className="font-bold text-slate-800 text-sm">Resumo Mensal de Balanço</h3>
+                  <p className="text-xs text-slate-400">Comparativo histórico de fluxo de caixa (R$)</p>
+                </div>
+                <div className="flex gap-4 text-xs font-semibold">
+                  <span className="flex items-center gap-1 text-emerald-600"><span className="w-2.5 h-2.5 bg-emerald-500 rounded-full"></span> Receitas</span>
+                  <span className="flex items-center gap-1 text-slate-600"><span className="w-2.5 h-2.5 bg-slate-400 rounded-full"></span> Despesas</span>
+                </div>
+              </div>
+
+              {/* Dynamic Column Graph Mock using elegant CSS and inline styles */}
+              <div className="grid grid-cols-4 gap-4 items-end pt-4 pb-2 h-44">
+                {[
+                  { name: 'Março', inc: 6200, exp: 3200 },
+                  { name: 'Abril', inc: 6500, exp: 3900 },
+                  { name: 'Maio', inc: 7000, exp: 4100 },
+                  { name: 'Junho', inc: monthlyIncomes || 7500, exp: monthlyExpenses || 2500 }
+                ].map((item, idx) => {
+                  const maxVal = 8000;
+                  const incHeight = `${(item.inc / maxVal) * 100}%`;
+                  const expHeight = `${(item.exp / maxVal) * 100}%`;
+
+                  return (
+                    <div key={idx} className="flex flex-col items-center gap-2 group h-full justify-end">
+                      <div className="flex gap-2 items-end w-full h-full justify-center">
+                        <div 
+                          style={{ height: incHeight }} 
+                          className="w-4 md:w-6 bg-emerald-500 hover:bg-emerald-600 rounded-t-sm transition-all duration-500 shadow-xs cursor-pointer relative"
+                          title={`Receitas: R$ ${item.inc.toFixed(0)}`}
+                        ></div>
+                        <div 
+                          style={{ height: expHeight }} 
+                          className="w-4 md:w-6 bg-slate-400 hover:bg-slate-500 rounded-t-sm transition-all duration-500 shadow-xs cursor-pointer relative"
+                          title={`Despesas: R$ ${item.exp.toFixed(0)}`}
+                        ></div>
+                      </div>
+                      <span className="text-[10px] text-slate-500 font-bold uppercase">{item.name}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Financial Budgets and Limit overview */}
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 md:p-6 shadow-xs space-y-4">
+              <div>
+                <h3 className="font-bold text-slate-800 text-sm">Controle de Gastos por Categoria</h3>
+                <p className="text-xs text-slate-400">Verifique os limites estipulados de consumo voluntário</p>
+              </div>
+
+              <div className="space-y-3.5">
+                {budgets.map(b => {
+                  const percent = b.limit > 0 ? Math.round((b.spent / b.limit) * 100) : 0;
+                  const progressColor = percent > 100 ? 'bg-red-500' : percent > 75 ? 'bg-amber-500' : 'bg-blue-600';
+
+                  return (
+                    <div key={b.category} className="space-y-1">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="font-bold text-slate-700 uppercase tracking-wide text-[10.5px]">{b.category}</span>
+                        <span className="text-slate-500 font-medium">
+                          R$ {b.spent.toFixed(0)} <span className="text-[10px] text-slate-400">de R$ {b.limit.toFixed(0)}</span> ({percent}%)
+                        </span>
+                      </div>
+                      <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                        <div 
+                          style={{ width: `${Math.min(100, percent)}%` }} 
+                          className={`h-full ${progressColor} transition-all duration-500`}
+                        ></div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Col 3: Side actions and alerts */}
+          <div className="space-y-6">
+
+            {/* Bills Tracking Widget */}
+            <div className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-3xl p-5 text-white shadow-lg space-y-4 relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-2xl -mr-10 -mt-10"></div>
+              
+              <div>
+                <h3 className="font-bold text-xs uppercase text-slate-400 tracking-wider">Acompanhamento de Pendentes</h3>
+                <p className="text-[11px] text-slate-300 mt-0.5">Faturas e vencimentos previstos hoje</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <div className="bg-white/5 border border-white/10 rounded-2xl p-2.5">
+                  <span className="block text-[10px] text-rose-400 font-bold uppercase tracking-wide">A Pagar</span>
+                  <span className="text-sm font-bold font-mono block mt-1 leading-none text-rose-300">R$ {unpaidExpensesSum.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</span>
+                </div>
+                <div className="bg-white/5 border border-white/10 rounded-2xl p-2.5">
+                  <span className="block text-[10px] text-blue-400 font-bold uppercase tracking-wide">A Receber</span>
+                  <span className="text-sm font-bold font-mono block mt-1 leading-none text-blue-300">R$ {unpaidIncomesSum.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</span>
+                </div>
+              </div>
+
+              {pendingsCount > 0 ? (
+                <button 
+                  onClick={() => onNavigate('transactions')}
+                  className="w-full py-2 bg-blue-600 hover:bg-blue-700 font-bold text-[11px] text-white rounded-xl text-center transition cursor-pointer flex items-center justify-center gap-1"
+                >
+                  <span>Resolver {pendingsCount} pendência(s)</span>
+                  <span>➔</span>
+                </button>
+              ) : (
+                <div className="text-center text-[10.5px] text-slate-400 flex items-center justify-center gap-1 pt-1">
+                  <span>✓ Contas em dia!</span>
+                </div>
+              )}
+            </div>
+
+            {/* Quick launcher */}
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs">
+              <h3 className="font-bold text-slate-800 text-sm mb-1">Lançamento Rápido</h3>
+              <p className="text-xs text-slate-400 mb-4">Adicione despesa ou receita instantaneamente</p>
+
+              <form onSubmit={handleQuickSubmit} className="space-y-3">
+                <div className="flex rounded-xl bg-slate-100 p-1 gap-1">
+                  <button 
+                    type="button" 
+                    onClick={() => setQuickType('expense')}
+                    className={`flex-1 text-[11px] font-bold py-1 rounded-lg transition ${quickType === 'expense' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500'}`}
+                  >
+                    Despesa
+                  </button>
+                  <button 
+                    type="button" 
+                    onClick={() => setQuickType('income')}
+                    className={`flex-1 text-[11px] font-bold py-1 rounded-lg transition ${quickType === 'income' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500'}`}
+                  >
+                    Receita
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500 mb-1">Nome / Descrição</label>
+                  <input 
+                    type="text" 
+                    placeholder="ex: Padaria, Uber, etc" 
+                    value={quickDesc}
+                    onChange={e => setQuickDesc(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-500 mb-1">Valor (R$)</label>
+                    <input 
+                      type="number" 
+                      step="any" 
+                      placeholder="0,00" 
+                      required
+                      value={quickValue}
+                      onChange={e => setQuickValue(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-slate-800 font-bold font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-500 mb-1">Categoria</label>
+                    <select 
+                      value={quickCat}
+                      onChange={e => setQuickCat(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    >
+                      <option value="Alimentação">Alimentação</option>
+                      <option value="Transporte">Transporte</option>
+                      <option value="Moradia">Moradia</option>
+                      <option value="Lazer">Lazer</option>
+                      <option value="Assinaturas">Assinaturas</option>
+                      <option value="Outros">Outros</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-500 mb-1">Conta Débito</label>
+                    <select 
+                      value={quickAcc}
+                      onChange={e => setQuickAcc(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs"
+                    >
+                      {accounts.map(acc => (
+                        <option key={acc.id} value={acc.id}>{acc.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-500 mb-1">Status</label>
+                    <select 
+                      value={quickStatus}
+                      onChange={e => setQuickStatus(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs"
+                    >
+                      <option value="paga">Pago / Realizado</option>
+                      <option value="aberta">Aberto (Não pago)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <button 
+                  type="submit" 
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-2 rounded-xl transition cursor-pointer text-center"
+                >
+                  Lançar Agora
+                </button>
+              </form>
+            </div>
+          </div>
+
+        </div>
+      );
+    }
+
+    // 2. Transactions Manager Tab
+    function TransactionsTab({ accounts, transactions, budgets, onAddTransaction, onDeleteTransaction, onMarkAsPaid }) {
+      const [searchTerm, setSearchTerm] = useState('');
+      const [typeFilter, setTypeFilter] = useState('all');
+      const [categoryFilter, setCategoryFilter] = useState('all');
+      const [statusFilter, setStatusFilter] = useState('all');
+      const [showForm, setShowForm] = useState(false);
+
+      // Add transaction state
+      const [val, setVal] = useState('');
+      const [desc, setDesc] = useState('');
+      const [type, setType] = useState('expense');
+      const [cat, setCat] = useState('Alimentação');
+      const [acc, setAcc] = useState(accounts[0]?.id || '');
+      const [status, setStatus] = useState('paga');
+      const [bankOption, setBankOption] = useState('Nubank');
+
+      const handleAddSubmit = (e) => {
+        e.preventDefault();
+        const numVal = parseFloat(val);
+        if (isNaN(numVal) || numVal <= 0) return;
+
+        onAddTransaction(numVal, type, cat, acc, desc, 'Pix', status, status === 'paga' ? bankOption : undefined);
+        
+        setVal('');
+        setDesc('');
+        setStatus('paga');
+        setShowForm(false);
+      };
+
+      // Filter logic
+      const filtered = transactions.filter(t => {
+        const matchesSearch = t.description.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                             t.category.toLowerCase().includes(searchTerm.toLowerCase());
+        const matchesType = typeFilter === 'all' || t.type === typeFilter;
+        const matchesCategory = categoryFilter === 'all' || t.category === categoryFilter;
+        
+        const tStatus = t.status || 'paga';
+        const matchesStatus = statusFilter === 'all' || tStatus === statusFilter;
+
+        return matchesSearch && matchesType && matchesCategory && matchesStatus;
+      });
+
+      return (
+        <div className="space-y-6">
+          <div className="flex justify-between items-center flex-wrap gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-slate-800">Histórico de Lançamentos</h2>
+              <p className="text-xs text-slate-400">Gerencie saldos e altere faturas em tempo real</p>
+            </div>
+            <button 
+              onClick={() => setShowForm(!showForm)}
+              className="py-1.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+            >
+              <span>{showForm ? 'Fechar Form' : '+ Novo Lançamento'}</span>
+            </button>
+          </div>
+
+          {showForm && (
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm max-w-xl animate-fade-in">
+              <h3 className="font-bold text-sm text-slate-800 mb-3 uppercase tracking-wide">Formulário de Lançamento Detalhado</h3>
+              <form onSubmit={handleAddSubmit} className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 mb-1">Tipo</label>
+                    <select value={type} onChange={e=>setType(e.target.value)} className="w-full bg-slate-50 border rounded-xl px-2 py-1.5 text-xs">
+                      <option value="expense">Despesa (Débito / Saída)</option>
+                      <option value="income">Receita (Depósito / Entrada)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 mb-1">Valor (R$)</label>
+                    <input type="number" step="any" required placeholder="0,00" value={val} onChange={e=>setVal(e.target.value)} className="w-full bg-slate-50 border rounded-xl px-2 py-1.5 text-xs font-mono font-bold" />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 mb-1">Descrição</label>
+                    <input type="text" placeholder="Nome do gasto" required value={desc} onChange={e=>setDesc(e.target.value)} className="w-full bg-slate-50 border rounded-xl px-2 py-1.5 text-xs" />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 mb-1">Categoria de Orçamento</label>
+                    <select value={cat} onChange={e=>setCat(e.target.value)} className="w-full bg-slate-50 border rounded-xl px-2 py-1.5 text-xs">
+                      <option value="Alimentação">Alimentação</option>
+                      <option value="Transporte">Transporte</option>
+                      <option value="Moradia">Moradia</option>
+                      <option value="Lazer">Lazer</option>
+                      <option value="Assinaturas">Assinaturas</option>
+                      <option value="Outros">Outros</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 mb-1">Conta Destino</label>
+                    <select value={acc} onChange={e=>setAcc(e.target.value)} className="w-full bg-slate-50 border rounded-xl px-2 py-1.5 text-xs">
+                      {accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 mb-1">Status de Lançamento</label>
+                    <select value={status} onChange={e=>setStatus(e.target.value)} className="w-full bg-slate-50 border rounded-xl px-2 py-1.5 text-xs font-bold text-slate-700">
+                      <option value="paga">Quitada (Paga/Recebida)</option>
+                      <option value="aberta">Aberta (Em Aberto)</option>
+                      <option value="em_aguardo">Em Aguardo (Pendente)</option>
+                    </select>
+                  </div>
+                  {status === 'paga' && (
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-1">Banco Origem</label>
+                      <select value={bankOption} onChange={e=>setBankOption(e.target.value)} className="w-full bg-slate-50 border rounded-xl px-2 py-1.5 text-xs">
+                        <option value="Nubank">Nubank</option>
+                        <option value="Itaú">Itaú</option>
+                        <option value="XP">XP</option>
+                        <option value="Caixa">Caixa</option>
+                        <option value="Carteira">Carteira Física</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+
+                <button type="submit" className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold w-full uppercase">Confirmar Registro</button>
+              </form>
+            </div>
+          )}
+
+          {/* Filters Bar */}
+          <div className="bg-white border rounded-3xl p-4 gap-4 flex flex-wrap items-center">
+            <div className="flex-1 min-w-[200px]">
+              <input 
+                type="text" 
+                placeholder="Pesquise por descrição ou categoria..." 
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none"
+              />
+            </div>
+            <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="bg-slate-50 border rounded-xl px-2 py-1.5 text-xs">
+              <option value="all">Tipo: Todos</option>
+              <option value="expense">Despesas</option>
+              <option value="income">Receitas</option>
+            </select>
+            <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-slate-50 border rounded-xl px-2 py-1.5 text-xs">
+              <option value="all">Status: Todos</option>
+              <option value="paga">Compensadas (Pagas)</option>
+              <option value="aberta">Em Aberto</option>
+              <option value="em_aguardo">Pendentes</option>
+            </select>
+          </div>
+
+          {/* Transactions List */}
+          <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-xs">
+            <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex justify-between">
+              <span className="text-xs font-extrabold text-slate-500 uppercase tracking-wide">Resultados Encontrados ({filtered.length})</span>
+            </div>
+
+            {filtered.length === 0 ? (
+              <div className="text-center py-12 text-xs text-slate-400">Nenhum lançamento corresponde aos filtros ativos.</div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {filtered.map(t => {
+                  const isIncome = t.type === 'income';
+                  const accObj = accounts.find(a => a.id === t.account);
+
+                  return (
+                    <div key={t.id} className="p-4 flex items-center justify-between flex-wrap gap-4 hover:bg-slate-50/60 transition">
+                      
+                      <div className="flex items-center gap-3">
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center ${isIncome ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                          <Icon name={isIncome ? 'trend-up' : 'trend-down'} size={15} />
+                        </div>
+                        <div>
+                          <p className="text-xs font-bold text-slate-800 flex items-center gap-1.5 flex-wrap">
+                            {t.description}
+                            
+                            {/* Badges */}
+                            {t.status === 'aberta' && (
+                              <span className="bg-rose-100 text-rose-800 text-[9px] px-1.5 py-0.2 rounded-md font-extrabold uppercase">A Pagar</span>
+                            )}
+                            {t.status === 'em_aguardo' && (
+                              <span className="bg-amber-100 text-amber-800 text-[9px] px-1.5 py-0.2 rounded-md font-extrabold uppercase">Em Espera</span>
+                            )}
+                            {(!t.status || t.status === 'paga') && (
+                              <span className="bg-emerald-100 text-emerald-800 text-[9px] px-1.5 py-0.2 rounded-md font-extrabold uppercase">Histórico Pago</span>
+                            )}
+                          </p>
+                          <div className="text-[10px] text-slate-400 mt-1 flex items-center gap-2">
+                            <span className="font-extrabold text-slate-500 uppercase">{t.category}</span>
+                            <span>•</span>
+                            <span className="font-semibold">{t.date}</span>
+                            <span>•</span>
+                            <span className="bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded">{accObj?.name || 'Geral'}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        {/* Quick pay action */}
+                        {t.status && t.status !== 'paga' && (
+                          <button 
+                            onClick={() => onMarkAsPaid(t.id, accObj?.name || 'Carteira')}
+                            className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[10px] font-extrabold px-2.5 py-1 rounded-lg transition"
+                          >
+                            ✓ Compensar
+                          </button>
+                        )}
+                        <span className={`text-xs font-bold font-mono ${isIncome ? 'text-emerald-600' : 'text-slate-800'}`}>
+                          {isIncome ? '+' : '-'} R$ {Math.abs(t.value).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        </span>
+                        <button onClick={() => onDeleteTransaction(t.id)} className="p-1.5 text-slate-400 hover:text-red-500 rounded transition">
+                          <Icon name="trash-2" size={14} />
+                        </button>
+                      </div>
+
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // 3. Banks & Accounts Manager Tab
+    function AccountsTab({ accounts, setAccounts, triggerNotification }) {
+      const [showForm, setShowForm] = useState(false);
+      const [name, setName] = useState('');
+      const [type, setType] = useState('checking');
+      const [balance, setBalance] = useState('');
+      const [color, setColor] = useState('#8a05be');
+
+      // Transfer states
+      const [fromAcc, setFromAcc] = useState('');
+      const [toAcc, setToAcc] = useState('');
+      const [transferVal, setTransferVal] = useState('');
+
+      const handleCreateAcc = (e) => {
+        e.preventDefault();
+        const balValue = parseFloat(balance);
+        if (!name || isNaN(balValue)) return;
+
+        const newAcc = {
+          id: `acc-${Date.now()}`,
+          name,
+          type,
+          balance: balValue,
+          color,
+          creditLimit: type === 'credit_card' ? 3000 : undefined,
+          creditUsed: type === 'credit_card' ? 0 : undefined
+        };
+
+        setAccounts(prev => [...prev, newAcc]);
+        setName('');
+        setBalance('');
+        setShowForm(false);
+        triggerNotification('Nova Conta Criada', `Banco "${name}" registrado com sucesso.`, 'success');
+      };
+
+      const handleTransferSubmit = (e) => {
+        e.preventDefault();
+        const valueNum = parseFloat(transferVal);
+        if (isNaN(valueNum) || valueNum <= 0 || !fromAcc || !toAcc || fromAcc === toAcc) {
+          alert('Preencha as contas correspondentes para a transferência.');
+          return;
+        }
+
+        setAccounts(prev => prev.map(a => {
+          if (a.id === fromAcc) {
+            return { ...a, balance: a.balance - valueNum };
+          }
+          if (a.id === toAcc) {
+            return { ...a, balance: a.balance + valueNum };
+          }
+          return a;
+        }));
+
+        setTransferVal('');
+        triggerNotification('Transferência Executada', `R$ ${valueNum.toFixed(2)} transferidos com sucesso.`, 'success');
+      };
+
+      return (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-6">
+            <div className="flex justify-between items-center">
+              <div>
+                <h2 className="text-lg font-bold text-slate-800">Instituições e Ativos</h2>
+                <p className="text-xs text-slate-400">Pressione para cadastrar uma nova carteira digital</p>
+              </div>
+              <button onClick={() => setShowForm(!showForm)} className="py-1 px-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition">
+                {showForm ? 'Fechar Form' : '+ Nova Conta'}
+              </button>
+            </div>
+
+            {showForm && (
+              <form onSubmit={handleCreateAcc} className="bg-white border rounded-3xl p-5 shadow-xs space-y-3 max-w-md animate-fade-in">
+                <h3 className="font-bold text-xs uppercase text-slate-600">Inserir Conta</h3>
+                
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1">Nome Fantasia</label>
+                    <input type="text" required placeholder="ex: Banco Inter" value={name} onChange={e=>setName(e.target.value)} className="w-full bg-slate-50 border rounded-xl px-2 py-1.5 text-xs" />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1">Tipo de Aplicação</label>
+                    <select value={type} onChange={e=>setType(e.target.value)} className="w-full bg-slate-50 border rounded-xl px-2 py-1.5 text-xs">
+                      <option value="checking">Conta Corrente</option>
+                      <option value="savings">Poupança / Investimento de Capital</option>
+                      <option value="credit_card">Cartão de Crédito</option>
+                      <option value="cash">Dinheiro Físico</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1">Saldo Inicial (R$)</label>
+                    <input type="number" required placeholder="0,00" value={balance} onChange={e=>setBalance(e.target.value)} className="w-full bg-slate-50 border rounded-xl px-2 py-1.5 text-xs font-bold font-mono" />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1">Cor Temática</label>
+                    <input type="color" value={color} onChange={e=>setColor(e.target.value)} className="w-full h-8 bg-slate-50 rounded-xl max-w-[80px]" />
+                  </div>
+                </div>
+
+                <button type="submit" className="w-full py-1.5 bg-blue-600 text-white rounded-xl text-xs font-bold uppercase">Adicionar Banco</button>
+              </form>
+            )}
+
+            {/* Account List Display */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {accounts.map(acc => {
+                const isCredit = acc.type === 'credit_card';
+                return (
+                  <div key={acc.id} className="bg-white border rounded-3xl p-5 shadow-xs relative overflow-hidden flex flex-col justify-between h-36">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <span style={{ color: acc.color }} className="text-[10px] font-black uppercase tracking-wider">{acc.type}</span>
+                        <h4 className="font-bold text-slate-800 text-sm mt-0.5">{acc.name}</h4>
+                      </div>
+                      <span style={{ backgroundColor: `${acc.color}20`, color: acc.color }} className="px-2 py-0.5 rounded-lg text-[9px] font-bold uppercase">Ativa</span>
+                    </div>
+
+                    <div className="pt-2">
+                      <span className="block text-[10px] text-slate-400 font-bold uppercase">Saldo Líquido</span>
+                      <h3 className="text-lg font-black text-slate-800 font-mono">
+                        R$ {((isCredit ? (acc.creditLimit - (acc.creditUsed || 0)) : acc.balance)).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                      </h3>
+                      {isCredit && (
+                        <p className="text-[9px] text-slate-400 mt-1">Limite utilizado: R$ {acc.creditUsed} de R$ {acc.creditLimit}</p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Transfers widget */}
+          <div className="bg-white border rounded-3xl p-5 shadow-xs space-y-4">
+            <div>
+              <h3 className="font-bold text-slate-800 text-sm">Transferir Fundos</h3>
+              <p className="text-xs text-slate-400">Ajuste valores entre suas contas ativas</p>
+            </div>
+
+            <form onSubmit={handleTransferSubmit} className="space-y-3.5">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 mb-1">Origem (Retirar de)</label>
+                <select value={fromAcc} onChange={e=>setFromAcc(e.target.value)} required className="w-full bg-slate-50 border rounded-xl px-2 py-1.5 text-xs">
+                  <option value="">Selecione Banco...</option>
+                  {accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 mb-1">Destino (Enviar para)</label>
+                <select value={toAcc} onChange={e=>setToAcc(e.target.value)} required className="w-full bg-slate-50 border rounded-xl px-2 py-1.5 text-xs">
+                  <option value="">Selecione Banco...</option>
+                  {accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 mb-1">Valor do Repasse (R$)</label>
+                <input type="number" step="any" placeholder="0,00" value={transferVal} onChange={e=>setTransferVal(e.target.value)} required className="w-full bg-slate-50 border rounded-xl px-2.5 py-1.5 text-xs font-bold" />
+              </div>
+
+              <button type="submit" className="w-full py-1.5 bg-blue-600 text-white font-bold text-xs rounded-xl uppercase">Confirmar Transferência</button>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // 4. Budgets and Limit view Tab
+    function BudgetsTab({ budgets, setBudgets, triggerNotification }) {
+      const handleModifyLimit = (category, currentVal) => {
+        const input = prompt(`Ajustar limite para a categoria "${category}":`, currentVal);
+        if (input === null) return;
+        const num = parseFloat(input);
+        if (isNaN(num) || num < 0) {
+          alert('Por favor, informe um valor correto.');
+          return;
+        }
+
+        setBudgets(prev => prev.map(b => {
+          if (b.category === category) {
+            return { ...b, limit: num };
+          }
+          return b;
+        }));
+
+        triggerNotification('Limite Atualizado', `Categoria ${category} possui novo limite voluntário de R$ ${num.toFixed(0)}.`, 'success');
+      };
+
+      return (
+        <div className="max-w-2xl space-y-6">
+          <div>
+            <h2 className="text-lg font-bold text-slate-800">Planejamento de Teto de Gastos</h2>
+            <p className="text-xs text-slate-400">Estipule limites voluntários para proteger seu patrimônio mensal</p>
+          </div>
+
+          <div className="bg-white border rounded-3xl p-5 md:p-6 shadow-xs space-y-5">
+            {budgets.map(b => {
+              const pct = b.limit > 0 ? Math.round((b.spent / b.limit) * 100) : 0;
+              const barColor = pct > 100 ? 'bg-red-500' : pct > 75 ? 'bg-amber-500' : 'bg-emerald-500';
+
+              return (
+                <div key={b.category} className="p-4 bg-slate-50 border rounded-2xl space-y-3 hover:shadow-xs transition">
+                  <div className="flex justify-between items-center flex-wrap gap-2">
+                    <div>
+                      <span className="text-xs font-black uppercase tracking-wider text-slate-700">{b.category}</span>
+                      <p className="text-[11px] text-slate-400">Gastos calculados acumulados de Junho</p>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <div className="text-right text-xs">
+                        <span className="block font-bold text-slate-800 font-mono">R$ {b.spent.toFixed(2)} / R$ {b.limit.toFixed(2)}</span>
+                        <span className="text-[10px] text-slate-400">{pct}% do planejado</span>
+                      </div>
+                      <button 
+                        onClick={() => handleModifyLimit(b.category, b.limit)} 
+                        className="py-1 px-3 bg-white border rounded-xl hover:bg-slate-100 text-[11px] font-bold text-slate-600 transition"
+                      >
+                        Ajustar
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="h-2 w-full bg-slate-200/60 rounded-full overflow-hidden">
+                    <div style={{ width: `${Math.min(100, pct)}%` }} className={`h-full ${barColor} transition-all duration-300`}></div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    // 5. Goals Goals Tab
+    function GoalsTab({ goals, setGoals, accounts, setAccounts, triggerNotification }) {
+      const [showForm, setShowForm] = useState(false);
+      const [title, setTitle] = useState('');
+      const [target, setTarget] = useState('');
+      const [current, setCurrent] = useState('0');
+      const [date, setDate] = useState('2026-12-31');
+
+      // Allocation goal state
+      const [allocGoal, setAllocGoal] = useState('');
+      const [allocSourceAcc, setAllocSourceAcc] = useState('');
+      const [allocAmount, setAllocAmount] = useState('');
+
+      const handleCreateGoal = (e) => {
+        e.preventDefault();
+        const tarNum = parseFloat(target);
+        const curNum = parseFloat(current);
+        if (!title || isNaN(tarNum)) return;
+
+        const newGoal = {
+          id: `goal-${Date.now()}`,
+          title,
+          targetValue: tarNum,
+          currentValue: isNaN(curNum) ? 0 : curNum,
+          deadline: date,
+          category: 'custom'
+        };
+
+        setGoals(prev => [...prev, newGoal]);
+        setTitle('');
+        setTarget('');
+        setCurrent('0');
+        setShowForm(false);
+        triggerNotification('Meta Lançada!', `Meta "${title}" cadastrada no sistema.`, 'success');
+      };
+
+      const handleSaveToGoal = (e) => {
+        e.preventDefault();
+        const amtNum = parseFloat(allocAmount);
+        if (isNaN(amtNum) || amtNum <= 0 || !allocGoal || !allocSourceAcc) return;
+
+        // Check source account balance
+        const sAcc = accounts.find(a => a.id === allocSourceAcc);
+        if (!sAcc || sAcc.balance < amtNum) {
+          alert('Saldo insuficiente na conta de débito selecionada.');
+          return;
+        }
+
+        // Deduct account, increase goal
+        setAccounts(prev => prev.map(a => {
+          if (a.id === allocSourceAcc) {
+            return { ...a, balance: a.balance - amtNum };
+          }
+          return a;
+        }));
+
+        setGoals(prev => prev.map(g => {
+          if (g.id === allocGoal) {
+            return { ...g, currentValue: g.currentValue + amtNum };
+          }
+          return g;
+        }));
+
+        setAllocAmount('');
+        triggerNotification('Economia Registrada!', `R$ ${amtNum.toFixed(2)} aportados para o fundo de sua meta!`, 'success');
+      };
+
+      return (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-6">
+            <div className="flex justify-between items-center">
+              <div>
+                <h2 className="text-lg font-bold text-slate-800">Acompanhamento de Sonhos</h2>
+                <p className="text-xs text-slate-400">Guarde recursos especificamente para metas futuras</p>
+              </div>
+              <button onClick={() => setShowForm(!showForm)} className="py-1 px-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition">
+                {showForm ? 'Fechar Form' : '+ Adicionar Objetivo'}
+              </button>
+            </div>
+
+            {showForm && (
+              <form onSubmit={handleCreateGoal} className="bg-white border rounded-3xl p-5 shadow-xs space-y-3 animate-fade-in max-w-md">
+                <h3 className="font-bold text-xs uppercase text-slate-600">Formulário de Objetivo</h3>
+                <div className="space-y-2">
+                  <input type="text" placeholder="ex: Trocar de Carro" required value={title} onChange={e=>setTitle(e.target.value)} className="w-full bg-slate-50 border rounded-xl px-2.5 py-1.5 text-xs" />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input type="number" required placeholder="Preço Alvo (R$)" value={target} onChange={e=>setTarget(e.target.value)} className="w-full bg-slate-50 border rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold" />
+                    <input type="number" placeholder="Início já guardado (R$)" value={current} onChange={e=>setCurrent(e.target.value)} className="w-full bg-slate-50 border rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold" />
+                  </div>
+                  <input type="date" required value={date} onChange={e=>setDate(e.target.value)} className="w-full bg-slate-50 border rounded-xl px-2.5 py-1.5 text-xs" />
+                </div>
+                <button type="submit" className="w-full py-1.5 bg-blue-600 text-white rounded-xl text-xs font-bold">Salvar Objetivo</button>
+              </form>
+            )}
+
+            <div className="space-y-4">
+              {goals.map(g => {
+                const percent = Math.min(100, Math.round((g.currentValue / g.targetValue) * 100));
+                return (
+                  <div key={g.id} className="bg-white border rounded-3xl p-5 shadow-xs space-y-3.5">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <h4 className="font-bold text-slate-800 text-sm">{g.title}</h4>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Prazo Limite: {g.deadline}</span>
+                      </div>
+                      <span className="bg-emerald-100 text-emerald-800 font-black text-xs px-2 py-0.5 rounded-lg">{percent}%</span>
+                    </div>
+
+                    <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                      <div style={{ width: `${percent}%` }} className="h-full bg-emerald-500 transition-all duration-300"></div>
+                    </div>
+
+                    <div className="flex justify-between text-xs text-slate-500">
+                      <span>R$ {g.currentValue.toLocaleString('pt-BR')} guardados</span>
+                      <span>de R$ {g.targetValue.toLocaleString('pt-BR')}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Allocation card */}
+          <div className="bg-white border rounded-3xl p-5 shadow-xs h-fit space-y-4">
+            <div>
+              <h3 className="font-bold text-slate-800 text-sm">Transferir para Meta</h3>
+              <p className="text-xs text-slate-400">Poupe dinheiro retirando diretamente de seus saldos ativos</p>
+            </div>
+
+            <form onSubmit={handleSaveToGoal} className="space-y-3.5">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 mb-1">Retirar da Conta Corrente</label>
+                <select value={allocSourceAcc} onChange={e=>setAllocSourceAcc(e.target.value)} required className="w-full bg-slate-50 border rounded-xl px-2 py-1.5 text-xs">
+                  <option value="">Selecione Banco...</option>
+                  {accounts.filter(a=>a.type !== 'credit_card').map(a=><option key={a.id} value={a.id}>{a.name} (R$ {a.balance})</option>)}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 mb-1">Destinar à Meta de Sonho</label>
+                <select value={allocGoal} onChange={e=>setAllocGoal(e.target.value)} required className="w-full bg-slate-50 border rounded-xl px-2 py-1.5 text-xs">
+                  <option value="">Selecione Objetivo...</option>
+                  {goals.map(g=><option key={g.id} value={g.id}>{g.title}</option>)}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 mb-1">Valor do Aporte (R$)</label>
+                <input type="number" step="any" placeholder="0,00" value={allocAmount} onChange={e=>setAllocAmount(e.target.value)} required className="w-full bg-slate-50 border rounded-xl px-2.5 py-1.5 text-xs font-bold font-mono text-slate-800" />
+              </div>
+
+              <button type="submit" className="w-full py-1.5 bg-blue-600 text-white rounded-xl text-xs font-bold uppercase transition">Efetuar Aporte</button>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // 6. Intelligent AI Coach Counselor Tab (Standalone-Adaptive Model)
+    function AiAssistantTab({ accounts, transactions, budgets, goals }) {
+      const [messages, setMessages] = useState([
+        { id: 1, sender: 'ai', text: 'Olá! Sou o seu Coach Financeiro Inteligente FinanTrack. Analisei seus saldos, despesas, faturas previstas e limites. Como posso ajudar nas suas escolhas financeiras hoje?' }
+      ]);
+      const [input, setInput] = useState('');
+      const [isTyping, setIsTyping] = useState(false);
+      const bottomRef = useRef(null);
+
+      useEffect(() => {
+        bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }, [messages, isTyping]);
+
+      // True live Gemini API with dynamic Portuguese Client-Side Fallback engine
+      const handleSendMessage = async (textToSend) => {
+        const userQuery = textToSend || input;
+        if (!userQuery.trim()) return;
+
+        const userMsg = { id: Date.now(), sender: 'user', text: userQuery };
+        setMessages(prev => [...prev, userMsg]);
+        setInput('');
+        setIsTyping(true);
+
+        try {
+          // Dynamic fetch to full-stack endpoint
+          const response = await fetch('/api/gemini/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              message: userQuery,
+              history: messages.slice(1).map(m => ({
+                role: m.sender === 'user' ? 'user' : 'model',
+                content: m.text
+              })),
+              financialData: { accounts, transactions, budgets, goals }
+            })
+          });
+
+          if (response.ok) {
+            const data = await response.json();
+            setMessages(prev => [...prev, { id: Date.now() + 1, sender: 'ai', text: data.text }]);
+          } else {
+            throw new Error('API offline, running offline core.');
+          }
+        } catch (e) {
+          // Robust client-side Portuguese intelligence generator for 100% portable index.html execution
+          setTimeout(() => {
+            const query = userQuery.toLowerCase();
+            let responseText = "Entendi o seu ponto. Analisando as contas cadastradas, notei que " + 
+              `seu saldo líquido consolidado de contas correntes é de R$ ${accounts.filter(a=>a.type!=='credit_card').reduce((sum, a)=>sum+a.balance,0).toFixed(0)}. ` + 
+              "Como planejador de finanças pessoais, recomendo seguir o método 50/30/20 para organizar o mês de Junho.";
+
+            if (query.includes('alimentação') || query.includes('comida') || query.includes('mercado') || query.includes('gasto')) {
+              const foodB = budgets.find(b=>b.category === 'Alimentação');
+              responseText = `Você reservou um teto de R$ ${foodB ? foodB.limit : 1200} para a categoria **Alimentação**. O consumo atual está em R$ ${foodB ? foodB.spent : 450} de gastos reais. 
+              
+              **Recomendação de Coach:** Mantenha as refeições em casa nesse final de semana para economizar pelo menos R$ 150 e evitar esgotar seu teto voluntário precocemente!`;
+            } else if (query.includes('notebook') || query.includes('computador') || query.includes('comprar') || query.includes('4000')) {
+              responseText = `Analisando a compra de um notebook ou despesa de **R$ 4.000,00** contra sua saúde atual:
+              
+              1. **Saldo Líquido Corrente:** R$ ${accounts.filter(a=>a.type !== 'credit_card').reduce((sum, a)=>sum+a.balance,0).toLocaleString('pt-BR')} livre.
+              2. **Dívidas de Cartão ativas:** R$ ${accounts.filter(a=>a.type==='credit_card').reduce((sum, a)=>sum+(a.creditUsed||0),0).toLocaleString('pt-BR')}.
+              3. **Veredito FinanTrack:** Recomendo adiar a aquisição em 40 dias ou parcelar em pelo menos 8x via cartão, amortizando R$ 500/mês para evitar comprometer seu fluxo de caixa corrente imediato.`;
+            } else if (query.includes('guardar') || query.includes('viagem') || query.includes('gramado') || query.includes('meta')) {
+              const tripG = goals.find(g=>g.category === 'trip');
+              const remaining = tripG ? (tripG.targetValue - tripG.currentValue) : 2500;
+              responseText = `Seu objetivo de **Viagem para Gramado** precisa de mais **R$ ${remaining.toFixed(0)}** para conclusão completa.
+              
+              Se você alocar R$ ${Math.round(remaining / 4)}/mês, em exatamente 4 meses você cobrirá a viagem sem contrair nenhuma dívida no cartão ou cheque especial!`;
+            } else if (query.includes('investimentos') || query.includes('guardar') || query.includes('lucro')) {
+              responseText = `Seu patrimônio acumulado em ativos e investimentos somam um valor de **R$ ${accounts.filter(a=>a.type==='investment').reduce((sum, a)=>sum+a.balance,0).toLocaleString('pt-BR')}**. 
+              
+              Sugerimos aumentar os aportes constantes no Tesouro Direto Selic ou CDI líquida de banco sólido devido à alta rentabilidade livre de volatilidade de mercado atual.`;
+            }
+
+            setMessages(prev => [...prev, { id: Date.now() + 1, sender: 'ai', text: `⚠️ **[Modo Offline Ativado]** (Adicione a chave GEMINI_API_KEY no painel do AI Studio para IA real)\n\n${responseText}` }]);
+          }, 650);
+        } finally {
+          setIsTyping(false);
+        }
+      };
+
+      return (
+        <div className="bg-white border rounded-3xl h-[460px] flex flex-col overflow-hidden shadow-xs">
+          {/* Assistente Header */}
+          <div className="bg-slate-900 text-white px-5 py-3.5 flex items-center gap-2">
+            <div className="w-7 h-7 bg-blue-600 rounded-lg flex items-center justify-center font-bold">FT</div>
+            <div>
+              <h3 className="font-bold text-xs">FinanTrack Coach de Finanças Pessoais</h3>
+              <p className="text-[9px] text-slate-400">Análise inteligente de balanços, orçamentos e reservas</p>
+            </div>
+          </div>
+
+          {/* Messages Feed */}
+          <div className="flex-1 p-4 overflow-y-auto space-y-3.5 bg-slate-50/50">
+            {messages.map(m => (
+              <div key={m.id} className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <div className={`p-3 max-w-[85%] rounded-2xl text-xs ${
+                  m.sender === 'user' 
+                    ? 'bg-blue-600 text-white font-medium rounded-tr-sm' 
+                    : 'bg-white border text-slate-700 rounded-tl-sm shadow-xs'
+                }`}>
+                  <span className="block font-bold text-[9px] uppercase tracking-wide opacity-50 mb-1">
+                    {m.sender === 'user' ? 'Você' : 'Conselheiro FinanTrack'}
+                  </span>
+                  <p className="whitespace-pre-line leading-relaxed">{m.text}</p>
+                </div>
+              </div>
+            ))}
+            {isTyping && (
+              <div className="flex justify-start">
+                <div className="bg-white border p-3 rounded-2xl text-xs rounded-tl-sm shadow-xs text-slate-400 font-semibold animate-pulse">
+                  Analisando seus dados financeiros reais...
+                </div>
+              </div>
+            )}
+            <div ref={bottomRef}></div>
+          </div>
+
+          {/* Prompt shortcuts bar */}
+          <div className="bg-white border-t border-slate-100 p-2 flex gap-1.5 overflow-x-auto whitespace-nowrap scrollbar-none">
+            {[
+              { text: 'Analisar Alimentação', label: 'Alimentação' },
+              { text: 'Posso comprar notebook de R$ 4k?', label: 'Notebook R$4k' },
+              { text: 'Simular Meta de Viagem', label: 'Meta Viagem' },
+              { text: 'Apresentar plano de investimentos', label: 'Plano Investimentos' }
+            ].map((p, idx) => (
+              <button 
+                key={idx} 
+                onClick={() => handleSendMessage(p.text)}
+                className="bg-slate-100/90 hover:bg-slate-200 text-slate-600 border px-2.5 py-1 rounded-xl text-[10px] font-bold cursor-pointer transition"
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Form input */}
+          <form onSubmit={(e) => { e.preventDefault(); handleSendMessage(); }} className="p-3 bg-white border-t flex gap-2">
+            <input 
+              type="text" 
+              placeholder="Digite sua dúvida financeira (ex: Qual teto de gastos devo cortar?)" 
+              value={input}
+              onChange={e=>setInput(e.target.value)}
+              className="flex-1 bg-slate-50 border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+            />
+            <button type="submit" className="px-4 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl whitespace-nowrap cursor-pointer transition">
+              Perguntar Coach
+            </button>
+          </form>
+        </div>
+      );
+    }
+
+    // 7. Educational articles view tab
+    function EducationTab() {
+      const [searchTerm, setSearchTerm] = useState('');
+      const [activeArticle, setActiveArticle] = useState(null);
+
+      const filtered = EDUCATION_ARTICLES.filter(a => 
+        a.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
+        a.excerpt.toLowerCase().includes(searchTerm.toLowerCase())
+      );
+
+      return (
+        <div className="max-w-3xl space-y-6">
+          <div className="flex justify-between items-center flex-wrap gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-slate-800">Educação Financeira Aplicada</h2>
+              <p className="text-xs text-slate-400">Inspeções rápidas, conselhos de teto e planilhas</p>
+            </div>
+            {!activeArticle && (
+              <input 
+                type="text" 
+                placeholder="Pesquisar artigos..." 
+                value={searchTerm}
+                onChange={e=>setSearchTerm(e.target.value)}
+                className="bg-white border rounded-xl px-2.5 py-1 text-xs focus:outline-none"
+              />
+            )}
+          </div>
+
+          {activeArticle ? (
+            <div className="bg-white border rounded-3xl p-5 md:p-6 shadow-xs space-y-4 animate-fade-in">
+              <button 
+                onClick={() => setActiveArticle(null)}
+                className="py-1 px-3 bg-slate-100 hover:bg-slate-200 text-xs font-bold rounded-xl text-slate-600 transition cursor-pointer flex items-center gap-1"
+              >
+                <span>⬅ Retornar aos Artigos</span>
+              </button>
+
+              <div className="space-y-1">
+                <span className="text-[10px] bg-blue-100 text-blue-700 font-extrabold px-2 py-0.5 rounded uppercase">Finanças Core</span>
+                <h3 className="font-extrabold text-slate-900 text-base">{activeArticle.title}</h3>
+                <span className="text-[10px] text-slate-400 block font-semibold">Leitura Estimada: {activeArticle.readTime}</span>
+              </div>
+
+              <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line bg-slate-50 p-4 rounded-2xl">{activeArticle.content}</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filtered.map(a => (
+                <div key={a.id} className="bg-white border rounded-3xl p-5 shadow-xs flex flex-col justify-between hover:shadow-md transition">
+                  <div className="space-y-1">
+                    <h4 className="font-bold text-slate-800 text-sm leading-snug">{a.title}</h4>
+                    <p className="text-xs text-slate-500 line-clamp-3">{a.excerpt}</p>
+                  </div>
+                  <div className="flex justify-between items-center pt-3 border-t border-slate-100 mt-4 text-[10.5px]">
+                    <span className="text-slate-400 font-medium">Tempo: {a.readTime}</span>
+                    <button 
+                      onClick={() => setActiveArticle(a)}
+                      className="text-blue-600 hover:text-blue-700 font-bold cursor-pointer"
+                    >
+                      Ler Completo ➔
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // 8. Settings and backups view tab
+    function SettingsTab({ themeColor, setThemeColor, onReset, accounts, transactions }) {
+      const handleExportData = () => {
+        const fullBackup = {
+          accounts,
+          transactions,
+          theme: themeColor,
+          exportedAt: new Date().toISOString()
+        };
+
+        const blob = new Blob([JSON.stringify(fullBackup, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `finantrack_backup_${new Date().toISOString().split('T')[0]}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      };
+
+      return (
+        <div className="max-w-2xl space-y-6">
+          <div>
+            <h2 className="text-lg font-bold text-slate-800">Painel de Preferências</h2>
+            <p className="text-xs text-slate-400">Customize sua visualização ou crie backups analíticos</p>
+          </div>
+
+          {/* Theme palette select */}
+          <div className="bg-white border rounded-3xl p-5 shadow-xs space-y-4">
+            <div>
+              <h3 className="font-bold text-xs uppercase tracking-wide text-slate-500">Esquema Especial de Cores</h3>
+              <p className="text-xs text-slate-400 mt-0.5">Customize o tema de destaque visual do painel</p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {[
+                { id: 'slate', label: 'Slate Navy 🌑', color: 'bg-slate-900 border-slate-700' },
+                { id: 'emerald', label: 'Classic Green 🌿', color: 'bg-emerald-700 border-emerald-600' },
+                { id: 'ocean', label: 'Ocean Teal 🌊', color: 'bg-sky-700 border-sky-600' },
+                { id: 'ruby', label: 'Intense Ruby 🌹', color: 'bg-rose-700 border-rose-600' }
+              ].map(theme => (
+                <button 
+                  key={theme.id}
+                  onClick={() => setThemeColor(theme.id)}
+                  className={`p-3 border rounded-2xl text-[11px] font-bold text-center transition cursor-pointer flex flex-col items-center gap-1.5 ${
+                    themeColor === theme.id 
+                      ? 'border-blue-500 bg-blue-50/50 text-blue-700 shadow-xs' 
+                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  <span className={`w-4 h-4 rounded-full ${theme.color}`}></span>
+                  <span>{theme.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Backup Actions */}
+          <div className="bg-white border rounded-3xl p-5 shadow-xs space-y-5">
+            <div>
+              <h3 className="font-bold text-xs uppercase tracking-wide text-slate-500">Salvamento e Banco de Dados</h3>
+              <p className="text-xs text-slate-400 mt-0.5">Seus dados são salvos de forma 100% offline e privada em seu navegador.</p>
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              <button 
+                onClick={handleExportData}
+                className="py-1.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <Icon name="arrow-left-right" size={13} />
+                <span>Exportar JSON Backup</span>
+              </button>
+
+              <button 
+                onClick={onReset}
+                className="py-1.5 px-4 bg-red-500 hover:bg-red-600 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <Icon name="trash-2" size={13} />
+                <span>Resetar Aplicativo</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Boot App
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
